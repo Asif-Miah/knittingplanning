@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Knit Fabric Production Calculator</title>
+
+<!-- Fonts & Icons -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" rel="stylesheet">
+
+<!-- Excel export library -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+
+<!-- Main stylesheet -->
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+<!-- HEADER -->
+<div class="hdr">
+  <div class="hdr-icon">
+    <svg viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg">
+      <path d="M4 6 Q8 2 12 6 Q16 10 20 6 Q24 2 28 6" stroke="white" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M4 12 Q8 8 12 12 Q16 16 20 12 Q24 8 28 12" stroke="white" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M4 18 Q8 14 12 18 Q16 22 20 18 Q24 14 28 18" stroke="white" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M4 24 Q8 20 12 24 Q16 28 20 24 Q24 20 28 24" stroke="white" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="hdr-text">
+    <div class="hdr-title">Knit Fabric Production Calculator</div>
+    <div class="hdr-sub">Production • Timeline • Machine Allocation • 4 Methods</div>
+  </div>
+  <div class="hdr-badge"></div>
+</div>
+
+<!-- PANEL -->
+<div class="panel" id="tab-calc">
+
+  <!-- Fabric Type + Needle Panel -->
+  <div class="fabric-selector-row">
+    <div>
+      <div class="sec-title">
+        <span class="material-icons-round mi">tune</span> Fabric Configuration
+      </div>
+      <div class="mig" style="margin-bottom:10px">
+        <label>Fabric Type</label>
+        <select id="fabricType">
+          <optgroup label="── Fleece ──">
+            <option value="fleece">Fleece (3 Yarns)</option>
+          </optgroup>
+          <optgroup label="── Single Jersey ──">
+            <option value="sj">Single Jersey (1 Yarn) — Default 24G, Feeder = 3×Dia</option>
+            <option value="lsj">Lycra Single Jersey (2 Yarns) — Default 24G, Feeder = 3×Dia</option>
+          </optgroup>
+          <optgroup label="── Rib — Default 18G, Feeder = 2×Dia ──">
+            <option value="rib">Rib (1 Yarn)</option>
+            <option value="riblc">Rib Lycra (2 Yarns)</option>
+            <option value="rib11">1/1 Rib — Needle: 2×π×Dia×Gauge</option>
+            <option value="rib11lyc">1/1 Rib Lycra — Needle: 2×π×Dia×Gauge (2 Yarns)</option>
+            <option value="rib21">2/1 Rib — Needle: 2×π×Dia×Gauge×(2/3)</option>
+            <option value="rib21lyc">2/1 Rib Lycra — Needle: 2×π×Dia×Gauge×(2/3) (2 Yarns)</option>
+          </optgroup>
+          <optgroup label="── Terry — Default 20G ──">
+            <option value="terry2">Terry 2 Thread</option>
+            <option value="terry3">Terry 3 Thread</option>
+          </optgroup>
+          <optgroup label="── Interlock — Default 24G, Feeder = 2×Dia (Feeder×2 in calc) ──">
+            <option value="interlock">Interlock (1 Yarn)</option>
+            <option value="interlocklyc">Lycra Interlock (2 Yarns)</option>
+          </optgroup>
+          <optgroup label="── Custom ──">
+            <option value="custom">Custom / Random</option>
+          </optgroup>
+        </select>
+      </div>
+      <div id="fabricInfoBox" class="info-box ib-teal"><span class="material-icons-round mi">info</span><span></span></div>
+      <div id="ribNeedleNote" class="rib-needle-note hidden"></div>
+    </div>
+    <div class="needle-panel" id="needleBox">
+      <div class="label">🪡 Needle Count</div>
+      <div class="big" id="needleTotal">—</div>
+      <div class="sub-row">
+        <div class="sub-item"><div class="sub-lbl">Diameter</div><div class="sub-val" id="needleDia">—</div></div>
+        <div class="sub-item"><div class="sub-lbl">Gauge</div><div class="sub-val" id="needleGauge">—</div></div>
+      </div>
+      <div class="fml" id="needleFormula">π × Dia × Gauge</div>
+    </div>
+  </div>
+
+  <!-- Machine Parameters -->
+  <div class="prod-section">
+    <div class="prod-section-title">
+      <span class="material-icons-round mi">settings</span>
+      Machine Parameters
+      <button class="btn btn-ghost btn-sm" style="margin-left:auto" id="resetParamsBtn">
+        <span class="material-icons-round" style="font-size:12px">restart_alt</span>Clear
+      </button>
+    </div>
+    <div class="machine-params-grid">
+      <div class="mig-compact">
+        <label>Diameter (in)</label>
+        <input type="number" id="dia" value="34" step="0.01" oninput="updateNeedles(); autoFillFeeder()">
+      </div>
+      <div class="mig-compact">
+        <label>Gauge (GG)</label>
+        <input type="number" id="gauge" value="20" step="0.01" oninput="updateNeedles(); autoFillFeeder()">
+        <div class="param-hint" id="gaugeHint"></div>
+      </div>
+      <div class="mig-compact">
+        <label>Feeder <span id="feederAutoLabel" style="color:var(--green);font-size:8px;font-weight:700"></span></label>
+        <input type="number" id="feeder" value="34" step="0.01" oninput="onFeederManualInput()">
+        <div class="param-hint" id="feederHint"></div>
+      </div>
+      <div class="mig-compact">
+        <label>RPM</label>
+        <input type="number" id="rpm" value="20" step="0.01">
+      </div>
+      <div class="mig-compact">
+        <label>Hours / Shift</label>
+        <input type="number" id="hour" value="12" step="0.01">
+      </div>
+    </div>
+  </div>
+
+  <!-- Yarn Parameters -->
+  <div class="prod-section">
+    <div class="prod-section-title">
+      <span class="material-icons-round mi">grain</span>
+      Yarn Parameters
+      <span id="fabricBadge" class="chip chip-amber" style="margin-left:6px">FLEECE</span>
+      <button class="btn btn-ghost btn-sm" style="margin-left:auto" id="resetYarnBtn">
+        <span class="material-icons-round" style="font-size:12px">restart_alt</span>Clear
+      </button>
+    </div>
+    <div id="yarnHint" class="info-box ib-teal" style="margin-bottom:8px">
+      <span class="material-icons-round mi">lightbulb</span>
+      <span>Lycra yarn: Enter <strong>Denier</strong> → Count auto-calculated (5315 ÷ Denier)</span>
+    </div>
+    <div style="overflow-x:auto" id="yarnTableWrap">
+      <table class="yarn-tbl" id="yarnTable">
+        <thead>
+          <tr>
+            <th style="width:90px">Yarn</th>
+            <th style="width:90px">Count (Ne)</th>
+            <th style="width:80px">SL (mm)</th>
+            <th id="th-denier" style="width:80px">Denier</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr id="row1">
+            <td><strong style="font-size:10.5px">Y1</strong> <span class="yarn-tag yt-cotton">Cotton</span></td>
+            <td><input type="number" id="count1" value="32" step="0.01"></td>
+            <td><input type="number" id="sl1" value="4.75" step="0.01"></td>
+            <td id="col-den1"><input type="number" id="denier1" value="0" step="0.01" disabled></td>
+          </tr>
+          <tr id="row2">
+            <td><strong style="font-size:10.5px">Y2</strong> <span class="yarn-tag yt-lycra">Lycra</span></td>
+            <td><input type="number" id="count2" value="70.87" step="0.01" disabled></td>
+            <td><input type="number" id="sl2" value="3.15" step="0.01"></td>
+            <td id="col-den2"><input type="number" id="denier2" value="75" step="0.01" oninput="calcCount(2)"></td>
+          </tr>
+          <tr id="row3">
+            <td><strong style="font-size:10.5px">Y3</strong> <span class="yarn-tag yt-cotton">Cotton</span></td>
+            <td><input type="number" id="count3" value="16" step="0.01"></td>
+            <td><input type="number" id="sl3" value="1.85" step="0.01"></td>
+            <td id="col-den3"><input type="number" id="denier3" value="0" step="0.01" disabled></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div id="customSection" class="hidden" style="margin-top:10px">
+      <div class="btn-row" style="margin-bottom:8px">
+        <button class="btn btn-primary btn-sm" onclick="addCustomYarn()">
+          <span class="material-icons-round" style="font-size:13px">add</span>Add Yarn
+        </button>
+        <span id="customYarnCountBadge" class="chip chip-ink">0 Yarns</span>
+      </div>
+      <div style="overflow-x:auto"><table class="dt"><thead><tr><th>#</th><th>Name</th><th>Type</th><th>Count</th><th>SL</th><th>Denier</th><th></th></tr></thead><tbody id="customYarnBody"></tbody></table></div>
+    </div>
+  </div>
+
+  <div class="btn-row">
+    <button class="btn btn-primary" id="calculateBtn">
+      <span class="material-icons-round">play_arrow</span>Calculate Production
+    </button>
+    <button class="btn btn-ghost" id="resetBtn">
+      <span class="material-icons-round">refresh</span>Reset All
+    </button>
+  </div>
+
+  <!-- RESULTS -->
+  <div id="resultsSection" class="hidden">
+    <div class="sec-title"><span class="material-icons-round mi">assessment</span>Production Results — Compare 4 Methods</div>
+    <div class="method-tabs">
+      <button class="mtab active" data-method="0" onclick="switchMethod(0)">Method 1 — Original</button>
+      <button class="mtab" data-method="1" onclick="switchMethod(1)">Method 2 — Divisor</button>
+      <button class="mtab" data-method="2" onclick="switchMethod(2)">Method 3 — Needle×60</button>
+      <button class="mtab" data-method="3" onclick="switchMethod(3)">Method 3+ — ×29.6</button>
+      <button class="mtab" data-method="4" onclick="switchMethod(4)">All Yarns</button>
+    </div>
+
+    <!-- M0 -->
+    <div class="method-panel active" id="mpanel-0">
+      <div class="fml-chip">
+        <strong>Method 1 — Original Formula (per yarn)</strong>
+        0.0000946 × Dia × Gauge × Feeder × RPM × SL / Count × Hour &nbsp;|&nbsp; @100% = above ÷ 85 × 100
+        <span id="m1InterlockNote"></span>
+      </div>
+      <div style="overflow-x:auto;border-radius:var(--r8);box-shadow:var(--sh1)">
+        <table class="res-tbl">
+          <thead><tr><th>Yarn</th><th>Count</th><th>SL</th><th>@ 85%</th><th>@ 100%</th></tr></thead>
+          <tbody id="resultsTable"></tbody>
+          <tfoot><tr><td colspan="3">TOTAL</td><td id="total85">0.00</td><td id="total100">0.00</td></tr></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <!-- M1 -->
+    <div class="method-panel" id="mpanel-1">
+      <div class="fml-chip">
+        <strong>Method 2 — Per Hour &amp; Per Shift</strong>
+        Per Hour = (RPM × Dia × Gauge × Feeder × SL / 0.000111) / Count &nbsp;|&nbsp; Per Shift (12h) = Per Hour × 12
+      </div>
+      <div class="gauto-lg" id="m2results"></div>
+    </div>
+
+    <!-- M2 -->
+    <div class="method-panel" id="mpanel-2">
+      <div class="fml-chip">
+        <strong>Method 3 — Needle × Feeder × SL × RPM × Hour × 60 × 1.09 × 0.453</strong>
+        = (Numerator) / (840 × Count × 1000) × Efficiency%
+      </div>
+      <div class="gauto-lg" id="m3results"></div>
+    </div>
+
+    <!-- M3 -->
+    <div class="method-panel" id="mpanel-3">
+      <div class="fml-chip">
+        <strong>Method 3 Improved — Needle × Feeder × SL × RPM × Hour × 29.6262</strong>
+        Constant 29.6262 = 60 × 1.09 × 0.453 &nbsp;|&nbsp; @85% achieved from 100% target
+      </div>
+      <div class="gauto-lg" id="m3presults"></div>
+    </div>
+
+    <!-- M4 -->
+    <div class="method-panel" id="mpanel-4">
+      <div class="fml-chip"><strong>All Yarn Summary — Compare across all methods</strong></div>
+      <div style="overflow-x:auto;border-radius:var(--r8);box-shadow:var(--sh1)">
+        <table class="res-tbl">
+          <thead><tr><th>Yarn</th><th>Count</th><th>SL</th><th>M1 @85%</th><th>M1 @100%</th><th>M2/hr</th><th>M2/shift</th><th>M3 @85%</th><th>M3+ @85%</th></tr></thead>
+          <tbody id="allMethodBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Counter + Tube -->
+    <div class="g2" style="gap:10px;margin-top:10px">
+      <div class="aux-box">
+        <strong>📟 Counter Setting Formula</strong>
+        <code>Counter = (Count × 1000 × Qty_kg) / (Needle × Feeder × SL × 0.00059)</code>
+        <div id="counterResult" style="margin-top:6px;font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;color:var(--green)"></div>
+      </div>
+      <div class="aux-box">
+        <strong>📐 Tube Dia → Open Width</strong>
+        <code>Open Width (inch) = (Tube_cm × 2) / 2.54</code>
+        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+          <div class="mig-compact" style="flex:1">
+            <label>Tube (cm)</label>
+            <input type="number" id="tubeCm" value="52" step="0.1" oninput="calcTube()">
+          </div>
+          <div style="padding-top:16px;font-size:14px;color:var(--text-3)">→</div>
+          <div style="padding-top:14px;font-family:'JetBrains Mono',monospace;font-size:16px;font-weight:700;color:var(--ink)" id="tubeResult">40.94"</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="margin-top:8px">
+      <button class="btn btn-green btn-sm" id="exportExcelBtn">
+        <span class="material-icons-round">download</span>Export Excel
+      </button>
+      <button class="btn btn-red btn-sm" id="exportPdfBtn">
+        <span class="material-icons-round">picture_as_pdf</span>PDF Report
+      </button>
+      <button class="btn btn-ghost btn-sm" id="exportFormulaPdfBtn">
+        <span class="material-icons-round">functions</span>Export Formula PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- PRODUCTION TIMELINE -->
+  <div class="timeline-section" id="timelineSection">
+    <div class="timeline-section-title">
+      <span class="material-icons-round mi">schedule</span>
+      <span class="tl-live-dot"></span>
+      Production Timeline Calculator
+      <span class="chip chip-purple" style="margin-left:auto;font-size:8px">LIVE</span>
+    </div>
+    <div class="info-box ib-purple">
+      <span class="material-icons-round">tips_and_updates</span>
+      <span><strong>How it works:</strong> Calculate Production first → <strong>Production/Hour @ 100%</strong> is auto-loaded. Enter your <strong>Target (kg)</strong>, <strong>Working Hours/Day</strong>, and <strong>Number of Machines</strong> → Days needed is calculated instantly with a full daily breakdown.</span>
+    </div>
+    <div class="tl-inputs-grid">
+      <div class="tl-input-group">
+        <label>⚡ Production / Hour (kg) <span class="tl-source-badge" id="tlSourceBadge" style="display:none">@ 100%</span></label>
+        <input type="number" id="tl_perHour" placeholder="Auto from Calculate" step="0.001" oninput="calcTimeline()">
+        <span class="tl-hint">Auto-filled @ 100% after Calculate ↑</span>
+      </div>
+      <div class="tl-input-group">
+        <label>🎯 Target Production (kg)</label>
+        <input type="number" id="tl_target" value="1000" step="1" oninput="calcTimeline()">
+        <span class="tl-hint">Total kg to produce</span>
+      </div>
+      <div class="tl-input-group">
+        <label>🕐 Working Hours / Day</label>
+        <input type="number" id="tl_hoursPerDay" value="24" step="0.5" min="1" max="24" oninput="calcTimeline()">
+        <span class="tl-hint">e.g. 24 for 2 shifts × 12h</span>
+      </div>
+      <div class="tl-input-group">
+        <label>🏭 No. of Machines</label>
+        <input type="number" id="tl_machines" value="1" step="1" min="1" oninput="calcTimeline()">
+        <span class="tl-hint">Running simultaneously</span>
+      </div>
+      <div class="tl-input-group">
+        <label>📅 Production Start Date</label>
+        <input type="date" id="tl_startDate" oninput="calcTimeline()">
+        <span class="tl-hint">Optional for finish date</span>
+      </div>
+      <div class="tl-input-group">
+        <label>⚙️ Efficiency (%)</label>
+        <input type="number" id="tl_efficiency" value="85" step="1" min="1" max="100" oninput="calcTimeline()">
+        <span class="tl-hint">Machine efficiency factor</span>
+      </div>
+    </div>
+    <div class="tl-formula-bar" id="tlFormulaBar">
+      <strong>Formula</strong>
+      Fill inputs above to see the calculation formula
+    </div>
+    <div class="tl-date-callout hidden" id="tlDateCallout">
+      <div class="tl-dc-icon">📅</div>
+      <div class="tl-dc-text">
+        <div class="tl-dc-sub">Estimated Completion Date</div>
+        <div class="tl-dc-main" id="tlFinishDate">—</div>
+        <div class="tl-dc-sub" id="tlDateNote">—</div>
+      </div>
+      <div style="text-align:right">
+        <div style="font-size:9px;opacity:.7;font-family:Inter,sans-serif">Total Duration</div>
+        <div style="font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700" id="tlTotalDaysCallout">—</div>
+        <div style="font-size:9px;opacity:.7;font-family:Inter,sans-serif">days</div>
+      </div>
+    </div>
+    <div class="tl-kpi-row" id="tlKpiRow"></div>
+    <div class="tl-progress-wrap hidden" id="tlProgressWrap">
+      <div class="tl-progress-label">
+        <span id="tlProgressLabel">Progress simulation</span>
+        <span id="tlProgressPct">0%</span>
+      </div>
+      <div class="tl-progress-bg">
+        <div class="tl-progress-fill" id="tlProgressFill" style="width:0%"></div>
+      </div>
+    </div>
+    <div style="overflow-x:auto;border-radius:var(--r8);box-shadow:var(--sh1);margin-top:4px">
+      <table class="tl-tbl" id="tlTable">
+        <thead>
+          <tr><th>Day</th><th>Date</th><th>Prod / Day (kg)</th><th>Cumulative (kg)</th><th>Remaining (kg)</th><th>Progress %</th><th>Status</th></tr>
+        </thead>
+        <tbody id="tlTableBody">
+          <tr><td colspan="7" style="text-align:center;padding:24px;color:#8b5cf6;font-family:Inter,sans-serif;font-size:11px">⚡ Calculate Production first, then set your target and hours/day</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="tl-note-bar hidden" id="tlNoteBar"></div>
+  </div>
+
+  <!-- MACHINE ALLOCATION -->
+  <div class="ma-section" id="maSection">
+    <div class="sec-title" style="border-color:#f8d5a8;margin-bottom:10px">
+      <span class="material-icons-round" style="color:var(--amber)">factory</span>
+      Machine Allocation
+      <span style="display:inline-flex;align-items:center;font-size:9px;font-weight:600;color:var(--green)"><span class="live-dot"></span>LIVE</span>
+    </div>
+    <div class="info-box ib-teal" style="margin-bottom:10px">
+      <span class="material-icons-round">tips_and_updates</span>
+      <span>Enter <strong>Target (kg)</strong> and <strong>Efficiency (%)</strong>. Run Production Calculate first to auto-load per-machine output <strong>@ 100%</strong>.</span>
+    </div>
+    <div class="g4" style="margin-bottom:10px">
+      <div class="mig-compact"><label>Target (kg)</label><input type="number" id="ma_target" value="100" step="0.01" oninput="calcMachineAllocation()"></div>
+      <div class="mig-compact"><label>Efficiency (%)</label><input type="number" id="ma_efficiency" value="85" step="0.1" oninput="calcMachineAllocation()"></div>
+      <div class="mig-compact"><label>Per-Machine @100% (kg) <span style="color:var(--green);font-size:8px">auto</span></label><input type="number" id="ma_perMachine" placeholder="Auto or manual" step="0.01" oninput="calcMachineAllocation()"></div>
+      <div class="mig-compact"><label>Available Machines</label><input type="number" id="ma_available" value="10" step="1" oninput="calcMachineAllocation()"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--text-3);margin-bottom:3px">
+      <span>Efficiency</span><span id="maEffPct">85%</span>
+    </div>
+    <div class="ma-eff-bar-bg"><div class="ma-eff-bar-fill" id="maEffBar" style="width:85%;background:var(--green)"></div></div>
+    <div style="background:#e0f2fe;border-radius:6px;padding:6px 10px;font-size:9.5px;font-family:'JetBrains Mono',monospace;color:#0369a1;margin-bottom:10px" id="maFormulaRow">—</div>
+    <div class="gauto" style="margin-bottom:10px">
+      <div class="metric-card m-amber"><div class="mc-lbl">Eff. Output/Machine</div><div class="mc-val" id="ma_effOutput">—</div><div class="mc-unit">kg / machine</div></div>
+      <div class="metric-card m-teal"><div class="mc-lbl">Target</div><div class="mc-val" id="ma_targetDisp">—</div><div class="mc-unit">kg required</div></div>
+      <div class="metric-card m-ink"><div class="mc-lbl">🏭 Machines Needed</div><div class="mc-val" id="ma_machinesNeeded">—</div><div class="mc-unit">rounded up</div></div>
+      <div class="metric-card" id="ma_statusCard"><div class="mc-lbl">Available Machines</div><div class="mc-val" id="ma_availDisp">—</div><div class="mc-unit" id="ma_statusTxt">on floor</div></div>
+      <div class="metric-card" id="ma_surplusCard"><div class="mc-lbl" id="ma_surplusLbl">Surplus / Deficit</div><div class="mc-val" id="ma_surplus">—</div><div class="mc-unit" id="ma_surplusUnit">machines</div></div>
+      <div class="metric-card m-green"><div class="mc-lbl">Total Output (All)</div><div class="mc-val" id="ma_totalOut">—</div><div class="mc-unit">kg at set efficiency</div></div>
+    </div>
+    <div style="overflow-x:auto;border-radius:var(--r8);box-shadow:var(--sh1)">
+      <table class="ma-breakdown">
+        <thead><tr><th>Machines</th><th>Eff. Output Each</th><th>Total Output</th><th>vs Target</th><th>Status</th></tr></thead>
+        <tbody id="maBreakdownBody"></tbody>
+        <tfoot id="maBreakdownFoot"></tfoot>
+      </table>
+    </div>
+    <div style="font-size:9.5px;color:var(--text-2);margin-top:8px;padding:6px 10px;background:#e0f2fe;border-radius:5px;border-left:2px solid var(--teal)" id="maNoteRow">Enter Target, Efficiency and Per-Machine Output to see machine allocation.</div>
+  </div>
+
+</div><!-- /panel -->
+</div><!-- /app -->
+
+<!-- SUPPORT MODAL -->
+<div class="sp-overlay" id="supportOverlay">
+  <div class="sp-modal" role="dialog" aria-modal="true">
+    <button class="sp-close" id="supportClose" type="button" aria-label="Close">&times;</button>
+    <div class="sp-title"><span class="material-icons-round">favorite</span>Support Me</div>
+    <div class="sp-text">If you find this tool helpful, please consider supporting my work. Your contribution helps me
+      continue building even better products.</div>
+    <div class="sp-box">
+      <div class="sp-lbl">💳 Payment Number</div>
+      <div class="sp-num"><span id="spNumber">01735144475</span><button class="sp-copy" id="spCopyBtn"
+          type="button">Copy</button></div>
+    </div>
+    <div class="sp-box">
+      <div class="sp-lbl">✅ Accepted Methods</div>
+      <div class="sp-methods">
+        <span class="sp-pill bkash">bKash</span>
+        <span class="sp-pill nagad">Nagad</span>
+        <span class="sp-pill rocket">Rocket</span>
+      </div>
+    </div>
+    <div class="sp-thanks">Thank you! ❤️</div>
+    <a class="sp-mail" href="mailto:asifmiah112@gmail.com?subject=Knit%20Calculator%20Support">
+      <span class="material-icons-round" style="font-size:16px">mail</span>Contact via Email
+    </a>
+  </div>
+</div>
+
+<!-- Main script (loaded last so every element above already exists) -->
+<script src="script.js"></script>
+</body>
+</html>
